@@ -5,6 +5,8 @@ venv/
 build/
 dist/
 *.egg-info/
+.buildozer/
+bin/
 # Local tracker data — never commit faction data
 *.db
 *.sqlite3
