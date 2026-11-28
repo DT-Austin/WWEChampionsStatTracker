@@ -87,7 +87,7 @@ core. It uses ML Kit on-device text recognition through PyJNIus for
 screenshot OCR, with the same paste-text and manual-entry fallbacks.
 
 Every push to `main` also runs `.github/workflows/build-apk.yml`, which
-tests the code and builds a debug APK with Buildozer on `ubuntu-latest`.
+tests the code and builds a debug APK with Buildozer on `ubuntu-24.04`.
 Download `WWEChampionsFactionTracker-APK` from the workflow run's artifacts.
 
 To build locally on Linux:
