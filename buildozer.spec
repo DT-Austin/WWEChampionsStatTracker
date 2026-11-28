@@ -22,7 +22,7 @@ source.exclude_dirs = tests, docs, sample_data, .github, __pycache__, .buildozer
 source.exclude_patterns = *.db, *.sqlite3
 
 # (str) Application versioning (method 1)
-version = 1.8.5
+version = 1.8.6
 
 # (list) Application requirements
 # Kivy is the touch UI. PyJNIus lets Python call ML Kit on Android.
@@ -51,6 +51,9 @@ android.accept_sdk_license = True
 
 # (list) Android architectures to build for
 android.archs = arm64-v8a
+
+# (str) python-for-android branch to use
+p4a.branch = develop
 
 # Gradle dependencies for on-device ML Kit text recognition.
 android.gradle_dependencies = com.google.mlkit:text-recognition:16.0.1
