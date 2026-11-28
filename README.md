@@ -6,7 +6,7 @@ toward a monthly flag. Built for faction admins who are tired of maintaining
 event spreadsheets by hand.
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
-![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Android-lightgrey)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 ## What it does
@@ -80,6 +80,26 @@ pip install -r requirements.txt pyinstaller
 pyinstaller WWEChampionsFactionTracker.spec
 ```
 
+## Building the Android APK
+
+The Android build is a Kivy touch UI over the same parser/rules/database
+core. It uses ML Kit on-device text recognition through PyJNIus for
+screenshot OCR, with the same paste-text and manual-entry fallbacks.
+
+Every push to `main` also runs `.github/workflows/build-apk.yml`, which
+tests the code and builds a debug APK with Buildozer on `ubuntu-latest`.
+Download `WWEChampionsFactionTracker-APK` from the workflow run's artifacts.
+
+To build locally on Linux:
+
+```bash
+pip install buildozer cython==0.29.36
+buildozer android debug
+```
+
+The APK stores its SQLite database and CSV exports in the app's private
+Android data directory.
+
 ## Tests
 
 ```bash
@@ -101,6 +121,10 @@ faction_tracker/
   export.py     CSV export
   ocr.py        optional Tesseract wrapper
   gui.py        Tkinter interface
+  android_app.py Kivy touch interface for Android
+  android_ocr.py ML Kit OCR backend for Android
+main.py         Buildozer entry point for the APK
+buildozer.spec  Android APK build configuration
 tests/          unittest suites for parser, rules, database
 sample_data/    example event data transcribed from screenshots
 docs/spec.md    full product spec
