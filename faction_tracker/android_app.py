@@ -14,6 +14,7 @@ from pathlib import Path
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.filechooser import FileChooserListView
@@ -24,6 +25,7 @@ from kivy.uix.screenmanager import Screen, ScreenManager
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
 
 from .android_ocr import AndroidOCRUnavailable, format_score, ocr_image_android, parse_int_input
 from .database import Database
@@ -34,9 +36,34 @@ from .rules import Settings, event_score_rows, monthly_stats
 
 
 def _button(text: str, callback, height: int = 56) -> Button:
-    button = Button(text=text, size_hint_y=None, height=height)
+    button = Button(
+        text=text,
+        size_hint_y=None,
+        height=height,
+        font_size=19,
+        background_normal="",
+        background_color=(0.16, 0.19, 0.27, 1),
+    )
     button.bind(on_release=lambda *_: callback())
     return button
+
+
+def _title(text: str, height: int = 56) -> Label:
+    return Label(
+        text=text,
+        size_hint_y=None,
+        height=height,
+        bold=True,
+        font_size=24,
+        halign="center",
+        valign="middle",
+    )
+
+
+def _spacer() -> Widget:
+    # Expanding filler: pushes fixed-height content to the top of the screen
+    # instead of leaving it pooled at the bottom.
+    return Widget(size_hint_y=1)
 
 
 def _label(text: str, height: int = 32, bold: bool = False) -> Label:
@@ -65,6 +92,7 @@ def _input(hint: str, text: str = "", multiline: bool = False, height: int = 48)
 def _scroll(content: BoxLayout) -> ScrollView:
     content.bind(minimum_height=content.setter("height"))
     scroll = ScrollView()
+    scroll.scroll_y = 1  # start at the top
     scroll.add_widget(content)
     return scroll
 
@@ -93,13 +121,14 @@ class BaseScreen(Screen):
 class HomeScreen(BaseScreen):
     def __init__(self, **kwargs):
         super().__init__(name="home", **kwargs)
-        layout = BoxLayout(orientation="vertical", padding=16, spacing=10)
-        layout.add_widget(_label("WWE Champions Faction Tracker", 44, bold=True))
-        layout.add_widget(_button("Input new stats", lambda: self.go("input"), 64))
-        layout.add_widget(_button("Previous stats", lambda: self.go("previous"), 64))
-        layout.add_widget(_button("Member list", lambda: self.go("members"), 64))
-        layout.add_widget(_button("Settings", lambda: self.go("settings"), 56))
+        layout = BoxLayout(orientation="vertical", padding=20, spacing=14)
+        layout.add_widget(_title("WWE Champions Faction Tracker"))
+        layout.add_widget(_button("Input new stats", lambda: self.go("input"), 72))
+        layout.add_widget(_button("Previous stats", lambda: self.go("previous"), 72))
+        layout.add_widget(_button("Member list", lambda: self.go("members"), 72))
+        layout.add_widget(_button("Settings", lambda: self.go("settings"), 64))
         layout.add_widget(_label("Android build: same rules/parser as the EXE.", 40))
+        layout.add_widget(_spacer())
         self.add_widget(layout)
 
 
@@ -112,6 +141,7 @@ class InputChoiceScreen(BaseScreen):
         layout.add_widget(_button("Event", lambda: self.open_import("event"), 64))
         layout.add_widget(_button("Regular feud", lambda: self.open_import("regular_feud"), 64))
         layout.add_widget(_button("Flash feud", lambda: self.go("flash_slots"), 64))
+        layout.add_widget(_spacer())
         self.add_widget(layout)
 
     def open_import(self, mode: str) -> None:
@@ -128,8 +158,10 @@ class FlashSlotsScreen(BaseScreen):
         self.weekend_input = _input("Weekend ID", f"Weekend of {date.today().isoformat()}")
         self.layout.add_widget(self.weekend_input)
         self.layout.add_widget(_button("Load weekend", self.refresh))
-        self.slots_box = BoxLayout(orientation="vertical", spacing=8)
+        self.slots_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        self.slots_box.bind(minimum_height=self.slots_box.setter("height"))
         self.layout.add_widget(self.slots_box)
+        self.layout.add_widget(_spacer())
         self.add_widget(self.layout)
 
     def on_pre_enter(self, *args):
@@ -764,6 +796,7 @@ class SettingsScreen(BaseScreen):
 class FactionTrackerAndroidApp(App):
     def build(self):
         self.title = "WWE Champions Faction Tracker"
+        Window.clearcolor = (0.05, 0.06, 0.09, 1)
         data_dir = Path(self.user_data_dir)
         data_dir.mkdir(parents=True, exist_ok=True)
         self.exports_dir = data_dir / "exports"
