@@ -87,7 +87,7 @@ core. It uses ML Kit on-device text recognition through PyJNIus for
 screenshot OCR, with the same paste-text and manual-entry fallbacks.
 
 Every push to `main` also runs `.github/workflows/build-apk.yml`, which
-tests the code and builds a debug APK with Buildozer on `ubuntu-24.04`.
+tests the code and builds a debug APK with Buildozer on `ubuntu-22.04`.
 Download `WWEChampionsFactionTracker-APK` from the workflow run's artifacts.
 
 To build locally on Linux:
@@ -124,6 +124,8 @@ faction_tracker/
   android_app.py Kivy touch interface for Android
   android_ocr.py ML Kit OCR backend for Android
 main.py         Buildozer entry point for the APK
+run.py          PyInstaller / direct entry point for the desktop app
+WWEChampionsFactionTracker.spec  Windows EXE build configuration
 buildozer.spec  Android APK build configuration
 tests/          unittest suites for parser, rules, database
 sample_data/    example event data transcribed from screenshots
