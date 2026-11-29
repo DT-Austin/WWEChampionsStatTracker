@@ -26,6 +26,7 @@ class TrackerApp(tk.Tk):
         super().__init__()
         self.title("WWE Champions Faction Tracker")
         self.geometry("980x660")
+        self._setup_style()
         self.db = Database(db_path)
         self.settings: Settings = self.db.load_settings()
         self.current_weekend_id = f"Weekend of {date.today().isoformat()}"
@@ -51,6 +52,50 @@ class TrackerApp(tk.Tk):
             self.screens[name] = screen
         self.show("main")
 
+    def _setup_style(self) -> None:
+        """Dark slate theme with a gold accent, shared look with the APK."""
+        bg = "#12151d"
+        surface = "#1b2030"
+        button_bg = "#232a3d"
+        accent = "#c8a24a"
+        text = "#e8eaf0"
+        self.configure(background=bg)
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure(".", background=bg, foreground=text, font=("Segoe UI", 11))
+        style.configure("TFrame", background=bg)
+        style.configure("TLabel", background=bg, foreground=text)
+        style.configure("Title.TLabel", background=bg, foreground=accent, font=("Segoe UI", 22, "bold"))
+        style.configure("Header.TLabel", background=bg, foreground=text, font=("Segoe UI", 15, "bold"))
+        style.configure("Subtitle.TLabel", background=bg, foreground="#9aa3b5", font=("Segoe UI", 11))
+        style.configure(
+            "TButton",
+            background=button_bg,
+            foreground=text,
+            font=("Segoe UI", 11),
+            padding=(10, 6),
+            borderwidth=0,
+        )
+        style.map("TButton", background=[("active", accent), ("pressed", accent)], foreground=[("active", "#12151d")])
+        style.configure("Big.TButton", font=("Segoe UI", 13, "bold"), padding=(14, 10))
+        style.configure("TEntry", fieldbackground=surface, foreground=text, insertcolor=text)
+        style.configure("TCombobox", fieldbackground=surface, foreground=text)
+        style.configure("TLabelframe", background=bg, foreground=accent)
+        style.configure("TLabelframe.Label", background=bg, foreground=accent, font=("Segoe UI", 11, "bold"))
+        style.configure(
+            "Treeview",
+            background=surface,
+            fieldbackground=surface,
+            foreground=text,
+            rowheight=26,
+        )
+        style.configure("Treeview.Heading", background=button_bg, foreground=text, font=("Segoe UI", 11, "bold"))
+        style.map("Treeview", background=[("selected", accent)], foreground=[("selected", "#12151d")])
+        style.configure("TScrollbar", background=button_bg, troughcolor=bg)
+
     def show(self, name: str) -> None:
         screen = self.screens[name]
         refresh = getattr(screen, "refresh", None)
@@ -68,11 +113,11 @@ def _header(parent: ttk.Frame, app: TrackerApp, title: str, back_to: str | None)
     bar.pack(fill="x", padx=8, pady=8)
     if back_to:
         ttk.Button(bar, text="< Back", command=lambda: app.show(back_to)).pack(side="left")
-    ttk.Label(bar, text=title, font=("TkDefaultFont", 14, "bold")).pack(side="left", padx=12)
+    ttk.Label(bar, text=title, style="Header.TLabel").pack(side="left", padx=12)
 
 
 def _big_button(parent: ttk.Frame, text: str, command) -> None:
-    ttk.Button(parent, text=text, command=command, width=36).pack(pady=6)
+    ttk.Button(parent, text=text, command=command, width=36, style="Big.TButton").pack(pady=6)
 
 
 def _numeric_sort_value(value: str) -> float:
@@ -112,7 +157,8 @@ class MainMenuScreen(ttk.Frame):
     def __init__(self, parent, app: TrackerApp):
         super().__init__(parent)
         self.app = app
-        ttk.Label(self, text="WWE Champions Faction Tracker", font=("TkDefaultFont", 18, "bold")).pack(pady=24)
+        ttk.Label(self, text="WWE Champions Faction Tracker", style="Title.TLabel").pack(pady=(28, 4))
+        ttk.Label(self, text="Faction contribution stats from screenshots", style="Subtitle.TLabel").pack(pady=(0, 20))
         _big_button(self, "Input new stats", lambda: app.show("input"))
         _big_button(self, "Previous stats", lambda: app.show("previous"))
         _big_button(self, "Member list", lambda: app.show("members"))
@@ -400,6 +446,8 @@ class ImportScreen(ttk.Frame):
         )
         if not paths:
             return None
+        if not self._preview_dialog(paths):
+            return None
         if not ocr_available():
             messagebox.showwarning(
                 "OCR unavailable",
@@ -414,6 +462,49 @@ class ImportScreen(ttk.Frame):
                 messagebox.showerror("OCR failed", str(exc))
                 return None
         return texts
+
+    def _preview_dialog(self, paths) -> bool:
+        """Show thumbnails of the selected screenshots before OCR runs."""
+        try:
+            from PIL import Image, ImageTk
+        except Exception:
+            return True  # no Pillow: proceed without preview
+        dialog = tk.Toplevel(self)
+        dialog.title("Selected screenshots")
+        dialog.transient(self)
+        dialog.grab_set()
+        ttk.Label(dialog, text="Read these screenshots?", style="Header.TLabel").pack(pady=10)
+        canvas = tk.Canvas(dialog, width=520, height=420, highlightthickness=0)
+        canvas.pack(fill="both", expand=True, padx=10)
+        frame = ttk.Frame(canvas)
+        canvas.create_window((0, 0), window=frame, anchor="nw")
+        images = []
+        for path in paths:
+            try:
+                image = Image.open(path)
+                image.thumbnail((180, 180))
+                photo = ImageTk.PhotoImage(image)
+            except Exception:
+                continue
+            images.append(photo)
+            row = ttk.Frame(frame)
+            row.pack(fill="x", pady=6)
+            ttk.Label(row, image=photo).pack(side="left", padx=6)
+            ttk.Label(row, text=Path(path).name).pack(side="left")
+        frame.update_idletasks()
+        canvas.configure(scrollregion=canvas.bbox("all"))
+        confirmed = {"value": False}
+
+        def confirm() -> None:
+            confirmed["value"] = True
+            dialog.destroy()
+
+        buttons = ttk.Frame(dialog)
+        buttons.pack(pady=10)
+        ttk.Button(buttons, text="Read these screenshots", command=confirm).pack(side="left", padx=4)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=4)
+        self.wait_window(dialog)
+        return confirmed["value"]
 
     def add_screenshots(self) -> None:
         texts = self._ocr_files()
