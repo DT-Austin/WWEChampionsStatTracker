@@ -8,7 +8,7 @@ Tkinter/Tesseract on desktop, Kivy/ML Kit on Android.
 from __future__ import annotations
 
 import os
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from kivy.app import App
@@ -413,23 +413,74 @@ class ImportScreen(BaseScreen):
 
     def choose_screenshot(self, kind: str) -> None:
         self.app.request_storage_permissions()
+        layout = BoxLayout(orientation="vertical", padding=12, spacing=10)
+        layout.add_widget(_title("Pick a screenshot", 48))
+        popup = Popup(title="", content=layout, size_hint=(0.96, 0.92))
+
+        list_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        list_box.bind(minimum_height=list_box.setter("height"))
+        files = self._recent_screenshots()
+        if files:
+            for file_path in files[:30]:
+                stamp = datetime.fromtimestamp(file_path.stat().st_mtime).strftime("%b %d, %I:%M %p")
+                list_box.add_widget(
+                    _button(
+                        f"{file_path.name}\n{stamp}",
+                        lambda p=file_path: self._pick_screenshot(popup, p, kind),
+                        68,
+                    )
+                )
+        else:
+            list_box.add_widget(
+                _label("No screenshots found in Pictures/Screenshots. Use Browse all files.", 56)
+            )
+        layout.add_widget(_scroll(list_box))
+        layout.add_widget(_button("Browse all files", lambda: self._browse_files(popup, kind)))
+        layout.add_widget(_button("Cancel", popup.dismiss))
+        popup.open()
+
+    def _recent_screenshots(self) -> list[Path]:
+        roots = [
+            Path("/storage/emulated/0/Pictures/Screenshots"),
+            Path("/storage/emulated/0/DCIM/Screenshots"),
+            Path("/storage/emulated/0/Pictures"),
+            Path("/storage/emulated/0/Download"),
+        ]
+        found: dict[str, Path] = {}
+        for root in roots:
+            try:
+                if not root.exists():
+                    continue
+                for entry in root.iterdir():
+                    if entry.is_file() and entry.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                        found[str(entry)] = entry
+            except Exception:
+                continue
+        return sorted(found.values(), key=lambda p: p.stat().st_mtime, reverse=True)
+
+    def _pick_screenshot(self, popup: Popup, path: Path, kind: str) -> None:
+        popup.dismiss()
+        self.run_ocr(str(path), kind)
+
+    def _browse_files(self, popup: Popup, kind: str) -> None:
+        popup.dismiss()
         start_path = self.app.screenshot_start_path()
         chooser = FileChooserListView(path=str(start_path), filters=["*.png", "*.jpg", "*.jpeg", "*.webp"])
         layout = BoxLayout(orientation="vertical", padding=10, spacing=8)
         layout.add_widget(chooser)
-        popup = Popup(title="Choose screenshot", content=layout, size_hint=(0.96, 0.9))
+        browse_popup = Popup(title="Browse files", content=layout, size_hint=(0.96, 0.9))
 
         def choose() -> None:
             if not chooser.selection:
                 self.app.show_message("No screenshot", "Pick a screenshot file first.")
                 return
             path = chooser.selection[0]
-            popup.dismiss()
+            browse_popup.dismiss()
             self.run_ocr(path, kind)
 
         layout.add_widget(_button("Use selected screenshot", choose))
-        layout.add_widget(_button("Cancel", popup.dismiss))
-        popup.open()
+        layout.add_widget(_button("Cancel", browse_popup.dismiss))
+        browse_popup.open()
 
     def run_ocr(self, path: str, kind: str) -> None:
         self.status_label.text = "Reading screenshot…"
