@@ -43,10 +43,17 @@ def _button(text: str, callback, height: int = 56) -> Button:
         font_size=19,
         color=(0.95, 0.96, 0.98, 1),
         background_normal="",
+        background_down="",
         background_color=(0.14, 0.17, 0.25, 1),
-        background_down=(0.85, 0.68, 0.29, 1),
     )
     button.bind(on_release=lambda *_: callback())
+    button.bind(
+        state=lambda instance, value: setattr(
+            instance,
+            "background_color",
+            (0.85, 0.68, 0.29, 1) if value == "down" else (0.14, 0.17, 0.25, 1),
+        )
+    )
     return button
 
 
