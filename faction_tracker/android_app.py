@@ -16,7 +16,6 @@ from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
-from kivy.uix.filechooser import FileChooserListView
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.image import Image
 from kivy.uix.label import Label
@@ -502,23 +501,82 @@ class ImportScreen(BaseScreen):
 
     def _browse_files(self, popup: Popup, kind: str) -> None:
         popup.dismiss()
-        start_path = self.app.screenshot_start_path()
-        chooser = FileChooserListView(path=str(start_path), filters=["*.png", "*.jpg", "*.jpeg", "*.webp"])
-        layout = BoxLayout(orientation="vertical", padding=10, spacing=8)
-        layout.add_widget(chooser)
-        browse_popup = Popup(title="Browse files", content=layout, size_hint=(0.96, 0.9))
+        # Prefer Android's own document picker: it has the system previews,
+        # search, and navigation Austin asked for. The in-app thumbnail
+        # browser below is only a fallback if the system picker is unavailable.
+        if self.app.open_system_image_picker(
+            lambda uri: self._system_picker_selected(uri, kind)
+        ):
+            return
+        self._open_thumbnail_browser(kind, self.app.screenshot_start_path())
 
-        def choose() -> None:
-            if not chooser.selection:
-                self.app.show_message("No screenshot", "Pick a screenshot file first.")
-                return
-            path = chooser.selection[0]
-            browse_popup.dismiss()
-            self.run_ocr(path, kind)
+    def _system_picker_selected(self, uri: str | None, kind: str) -> None:
+        if uri:
+            self.run_ocr(uri, kind)
+        else:
+            self.status_label.text = "No screenshot selected."
 
-        layout.add_widget(_button("Use selected screenshot", choose))
-        layout.add_widget(_button("Cancel", browse_popup.dismiss))
-        browse_popup.open()
+    def _open_thumbnail_browser(self, kind: str, path: Path) -> None:
+        layout = BoxLayout(orientation="vertical", padding=12, spacing=10)
+        layout.add_widget(_title(path.name or str(path), 44))
+        popup = Popup(title="", content=layout, size_hint=(0.96, 0.92))
+        list_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        list_box.bind(minimum_height=list_box.setter("height"))
+        if path.parent != path:
+            list_box.add_widget(
+                _button(
+                    ".. Up one folder",
+                    lambda: self._open_thumbnail_browser(kind, path.parent) or popup.dismiss(),
+                    56,
+                )
+            )
+        try:
+            entries = list(path.iterdir())
+        except Exception:
+            entries = []
+        folders = sorted((entry for entry in entries if entry.is_dir()), key=lambda p: p.name.lower())
+        images = sorted(
+            (
+                entry
+                for entry in entries
+                if entry.is_file() and entry.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+            ),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for folder in folders[:80]:
+            list_box.add_widget(
+                _button(
+                    f"Folder: {folder.name}",
+                    lambda f=folder: self._open_thumbnail_browser(kind, f) or popup.dismiss(),
+                    56,
+                )
+            )
+        for file_path in images[:80]:
+            stamp = datetime.fromtimestamp(file_path.stat().st_mtime).strftime("%b %d, %I:%M %p")
+            row = BoxLayout(orientation="horizontal", spacing=10, size_hint_y=None, height=88)
+            row.add_widget(
+                Image(
+                    source=str(file_path),
+                    size_hint_x=None,
+                    width=64,
+                    allow_stretch=True,
+                    keep_ratio=True,
+                )
+            )
+            row.add_widget(
+                _button(
+                    f"{file_path.name}\n{stamp}",
+                    lambda p=file_path: self._preview_screenshot(popup, p, kind),
+                    88,
+                )
+            )
+            list_box.add_widget(row)
+        if not folders and not images:
+            list_box.add_widget(_label("No folders or screenshots here.", 48))
+        layout.add_widget(_scroll(list_box))
+        layout.add_widget(_button("Cancel", popup.dismiss))
+        popup.open()
 
     def run_ocr(self, path: str, kind: str) -> None:
         self.status_label.text = "Reading screenshot…"
@@ -899,6 +957,8 @@ class FactionTrackerAndroidApp(App):
         self.db = Database(data_dir / "faction_tracker.db")
         self.settings: Settings = self.db.load_settings()
         self.current_weekend_id = f"Weekend of {date.today().isoformat()}"
+        self._image_picker_callback = None
+        self._image_picker_bound = False
 
         manager = ScreenManager()
         self.import_screen = ImportScreen()
@@ -926,6 +986,57 @@ class FactionTrackerAndroidApp(App):
             request_permissions([Permission.READ_MEDIA_IMAGES, Permission.READ_EXTERNAL_STORAGE])
         except Exception:
             pass
+
+    def open_system_image_picker(self, callback) -> bool:
+        """Open Android's document picker for one image; callback gets a URI or None."""
+        try:
+            from android import activity
+            from jnius import autoclass
+
+            Intent = autoclass("android.content.Intent")
+            PythonActivity = autoclass("org.kivy.android.PythonActivity")
+            intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            intent.setType("image/*")
+            intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+            if not self._image_picker_bound:
+                activity.bind(on_activity_result=self._on_image_picker_result)
+                self._image_picker_bound = True
+            self._image_picker_callback = callback
+            PythonActivity.mActivity.startActivityForResult(intent, 9917)
+            return True
+        except Exception:
+            self._image_picker_callback = None
+            return False
+
+    def _on_image_picker_result(self, request_code, result_code, intent) -> None:
+        if request_code != 9917:
+            return
+        callback = self._image_picker_callback
+        self._image_picker_callback = None
+        uri_text = None
+        try:
+            if result_code == -1 and intent is not None:  # Activity.RESULT_OK
+                uri = intent.getData()
+                if uri is not None:
+                    try:
+                        from jnius import autoclass
+
+                        Intent = autoclass("android.content.Intent")
+                        PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                        PythonActivity.mActivity.getContentResolver().takePersistableUriPermission(
+                            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    except Exception:
+                        pass
+                    uri_text = str(uri.toString())
+        except Exception:
+            uri_text = None
+        if callback is not None:
+            Clock.schedule_once(lambda *_: callback(uri_text), 0)
 
     def screenshot_start_path(self) -> Path:
         candidates = [
