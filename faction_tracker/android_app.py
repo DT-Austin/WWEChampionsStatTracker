@@ -18,6 +18,7 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.filechooser import FileChooserListView
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.screenmanager import Screen, ScreenManager
@@ -40,8 +41,10 @@ def _button(text: str, callback, height: int = 56) -> Button:
         size_hint_y=None,
         height=height,
         font_size=19,
+        color=(0.95, 0.96, 0.98, 1),
         background_normal="",
-        background_color=(0.16, 0.19, 0.27, 1),
+        background_color=(0.14, 0.17, 0.25, 1),
+        background_down=(0.85, 0.68, 0.29, 1),
     )
     button.bind(on_release=lambda *_: callback())
     return button
@@ -54,6 +57,7 @@ def _title(text: str, height: int = 56) -> Label:
         height=height,
         bold=True,
         font_size=24,
+        color=(0.85, 0.68, 0.29, 1),
         halign="center",
         valign="middle",
     )
@@ -71,6 +75,7 @@ def _label(text: str, height: int = 32, bold: bool = False) -> Label:
         size_hint_y=None,
         height=height,
         bold=bold,
+        color=(0.92, 0.93, 0.96, 1),
         halign="left",
         valign="top",
     )
@@ -423,13 +428,24 @@ class ImportScreen(BaseScreen):
         if files:
             for file_path in files[:30]:
                 stamp = datetime.fromtimestamp(file_path.stat().st_mtime).strftime("%b %d, %I:%M %p")
-                list_box.add_widget(
-                    _button(
-                        f"{file_path.name}\n{stamp}",
-                        lambda p=file_path: self._pick_screenshot(popup, p, kind),
-                        68,
+                row = BoxLayout(orientation="horizontal", spacing=10, size_hint_y=None, height=88)
+                row.add_widget(
+                    Image(
+                        source=str(file_path),
+                        size_hint_x=None,
+                        width=64,
+                        allow_stretch=True,
+                        keep_ratio=True,
                     )
                 )
+                row.add_widget(
+                    _button(
+                        f"{file_path.name}\n{stamp}",
+                        lambda p=file_path: self._preview_screenshot(popup, p, kind),
+                        88,
+                    )
+                )
+                list_box.add_widget(row)
         else:
             list_box.add_widget(
                 _label("No screenshots found in Pictures/Screenshots. Use Browse all files.", 56)
@@ -457,6 +473,21 @@ class ImportScreen(BaseScreen):
             except Exception:
                 continue
         return sorted(found.values(), key=lambda p: p.stat().st_mtime, reverse=True)
+
+    def _preview_screenshot(self, picker: Popup, path: Path, kind: str) -> None:
+        layout = BoxLayout(orientation="vertical", padding=12, spacing=10)
+        layout.add_widget(_title(path.name, 44))
+        layout.add_widget(Image(source=str(path), allow_stretch=True, keep_ratio=True))
+        preview = Popup(title="", content=layout, size_hint=(0.96, 0.94))
+
+        def use() -> None:
+            preview.dismiss()
+            picker.dismiss()
+            self.run_ocr(str(path), kind)
+
+        layout.add_widget(_button("Use this screenshot", use, 64))
+        layout.add_widget(_button("Back to list", preview.dismiss))
+        preview.open()
 
     def _pick_screenshot(self, popup: Popup, path: Path, kind: str) -> None:
         popup.dismiss()
