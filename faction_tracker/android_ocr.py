@@ -87,6 +87,18 @@ def ocr_image_android(path: str | Path) -> str:
                 "Android could not open that screenshot. Try a PNG/JPG from "
                 "Pictures/Screenshots, or use Paste OCR text."
             )
+        # Downscale very large images; full-size bitmaps can exhaust memory
+        # in the recognizer on lower-RAM phones.
+        max_side = 2048
+        width, height = bitmap.getWidth(), bitmap.getHeight()
+        if max(width, height) > max_side:
+            scale = max_side / max(width, height)
+            Bitmap = autoclass("android.graphics.Bitmap")
+            scaled = Bitmap.createScaledBitmap(
+                bitmap, max(1, int(width * scale)), max(1, int(height * scale)), True
+            )
+            bitmap.recycle()
+            bitmap = scaled
 
         image = InputImage.fromBitmap(bitmap, 0)
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
