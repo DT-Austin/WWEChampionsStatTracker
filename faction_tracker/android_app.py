@@ -8,7 +8,6 @@ Tkinter/Tesseract on desktop, Kivy/ML Kit on Android.
 from __future__ import annotations
 
 import os
-import threading
 from datetime import date
 from pathlib import Path
 
@@ -435,16 +434,23 @@ class ImportScreen(BaseScreen):
     def run_ocr(self, path: str, kind: str) -> None:
         self.status_label.text = "Reading screenshot…"
 
-        def work() -> None:
+        def work(*_args) -> None:
+            # Run on the UI thread: PyJNIus/ML Kit calls from a bare Python
+            # thread can take the whole app down instead of raising.
             try:
                 text = ocr_image_android(path)
             except AndroidOCRUnavailable as exc:
-                Clock.schedule_once(lambda *_: self.app.show_message("OCR unavailable", str(exc)))
-                Clock.schedule_once(lambda *_: setattr(self.status_label, "text", "OCR unavailable; paste text or add rows manually."))
+                self.app.show_message("OCR unavailable", str(exc))
+                self.status_label.text = "OCR unavailable; paste text or add rows manually."
                 return
-            Clock.schedule_once(lambda *_: self.apply_ocr_text(text, kind))
+            except Exception as exc:  # never let OCR kill the import screen
+                self.app.show_message("OCR failed", f"Could not read that screenshot. ({exc})")
+                self.status_label.text = "OCR failed; paste text or add rows manually."
+                return
+            self.apply_ocr_text(text, kind)
 
-        threading.Thread(target=work, daemon=True).start()
+        # Next frame, so the status text paints before OCR blocks briefly.
+        Clock.schedule_once(work, 0.1)
 
     def apply_ocr_text(self, text: str, kind: str) -> None:
         if kind == "placement":
