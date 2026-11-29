@@ -61,7 +61,8 @@ def ocr_image_android(path: str | Path) -> str:
         )
 
     image_path = Path(path)
-    if not image_path.exists():
+    is_content_uri = str(path).startswith("content://")
+    if not is_content_uri and not image_path.exists():
         raise AndroidOCRUnavailable(f"Screenshot not found: {image_path}")
 
     try:
@@ -81,26 +82,35 @@ def ocr_image_android(path: str | Path) -> str:
         Tasks = autoclass("com.google.android.gms.tasks.Tasks")
         TimeUnit = autoclass("java.util.concurrent.TimeUnit")
 
-        bitmap = BitmapFactory.decodeFile(str(image_path))
-        if bitmap is None:
-            raise AndroidOCRUnavailable(
-                "Android could not open that screenshot. Try a PNG/JPG from "
-                "Pictures/Screenshots, or use Paste OCR text."
+        bitmap = None
+        if is_content_uri:
+            Uri = autoclass("android.net.Uri")
+            PythonActivity = autoclass("org.kivy.android.PythonActivity")
+            image = InputImage.fromFilePath(
+                PythonActivity.mActivity, Uri.parse(str(path))
             )
-        # Downscale very large images; full-size bitmaps can exhaust memory
-        # in the recognizer on lower-RAM phones.
-        max_side = 2048
-        width, height = bitmap.getWidth(), bitmap.getHeight()
-        if max(width, height) > max_side:
-            scale = max_side / max(width, height)
-            Bitmap = autoclass("android.graphics.Bitmap")
-            scaled = Bitmap.createScaledBitmap(
-                bitmap, max(1, int(width * scale)), max(1, int(height * scale)), True
-            )
-            bitmap.recycle()
-            bitmap = scaled
+        else:
+            bitmap = BitmapFactory.decodeFile(str(image_path))
+            if bitmap is None:
+                raise AndroidOCRUnavailable(
+                    "Android could not open that screenshot. Try a PNG/JPG from "
+                    "Pictures/Screenshots, or use Paste OCR text."
+                )
 
-        image = InputImage.fromBitmap(bitmap, 0)
+            # Downscale very large images; full-size bitmaps can exhaust memory
+            # in the recognizer on lower-RAM phones.
+            max_side = 2048
+            width, height = bitmap.getWidth(), bitmap.getHeight()
+            if max(width, height) > max_side:
+                scale = max_side / max(width, height)
+                Bitmap = autoclass("android.graphics.Bitmap")
+                scaled = Bitmap.createScaledBitmap(
+                    bitmap, max(1, int(width * scale)), max(1, int(height * scale)), True
+                )
+                bitmap.recycle()
+                bitmap = scaled
+
+            image = InputImage.fromBitmap(bitmap, 0)
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try:
             task = recognizer.process(image)
@@ -112,10 +122,11 @@ def ocr_image_android(path: str | Path) -> str:
                 recognizer.close()
             except Exception:
                 pass
-            try:
-                bitmap.recycle()
-            except Exception:
-                pass
+            if bitmap is not None:
+                try:
+                    bitmap.recycle()
+                except Exception:
+                    pass
     except AndroidOCRUnavailable:
         raise
     except Exception as exc:  # pragma: no cover - Android-only path
