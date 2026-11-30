@@ -69,18 +69,18 @@ class TrackerApp(tk.Tk):
         style.configure("TFrame", background=bg)
         style.configure("TLabel", background=bg, foreground=text)
         style.configure("Title.TLabel", background=bg, foreground=accent, font=("Segoe UI", 22, "bold"))
-        style.configure("Header.TLabel", background=bg, foreground=text, font=("Segoe UI", 15, "bold"))
+        style.configure("Header.TLabel", background=bg, foreground=accent, font=("Segoe UI", 16, "bold"))
         style.configure("Subtitle.TLabel", background=bg, foreground="#9aa3b5", font=("Segoe UI", 11))
         style.configure(
             "TButton",
             background=button_bg,
             foreground=text,
             font=("Segoe UI", 11),
-            padding=(10, 6),
+            padding=(14, 9),
             borderwidth=0,
         )
         style.map("TButton", background=[("active", accent), ("pressed", accent)], foreground=[("active", "#12151d")])
-        style.configure("Big.TButton", font=("Segoe UI", 13, "bold"), padding=(14, 10))
+        style.configure("Big.TButton", font=("Segoe UI", 13, "bold"), padding=(18, 13))
         style.configure("TEntry", fieldbackground=surface, foreground=text, insertcolor=text)
         style.configure("TCombobox", fieldbackground=surface, foreground=text)
         style.configure("TLabelframe", background=bg, foreground=accent)
@@ -90,9 +90,9 @@ class TrackerApp(tk.Tk):
             background=surface,
             fieldbackground=surface,
             foreground=text,
-            rowheight=26,
+            rowheight=32,
         )
-        style.configure("Treeview.Heading", background=button_bg, foreground=text, font=("Segoe UI", 11, "bold"))
+        style.configure("Treeview.Heading", background=button_bg, foreground=accent, font=("Segoe UI", 11, "bold"), padding=(8, 6))
         style.map("Treeview", background=[("selected", accent)], foreground=[("selected", "#12151d")])
         style.configure("TScrollbar", background=button_bg, troughcolor=bg)
 
@@ -110,14 +110,14 @@ class TrackerApp(tk.Tk):
 
 def _header(parent: ttk.Frame, app: TrackerApp, title: str, back_to: str | None) -> None:
     bar = ttk.Frame(parent)
-    bar.pack(fill="x", padx=8, pady=8)
+    bar.pack(fill="x", padx=14, pady=12)
     if back_to:
         ttk.Button(bar, text="< Back", command=lambda: app.show(back_to)).pack(side="left")
     ttk.Label(bar, text=title, style="Header.TLabel").pack(side="left", padx=12)
 
 
 def _big_button(parent: ttk.Frame, text: str, command) -> None:
-    ttk.Button(parent, text=text, command=command, width=36, style="Big.TButton").pack(pady=6)
+    ttk.Button(parent, text=text, command=command, width=36, style="Big.TButton").pack(pady=10)
 
 
 def _numeric_sort_value(value: str) -> float:
@@ -130,6 +130,13 @@ def _numeric_sort_value(value: str) -> float:
 
 def _make_sortable(tree: ttk.Treeview, titles: dict[str, str], numeric_columns: set[str] | None = None) -> None:
     """Make Treeview headings clickable to sort ascending/descending."""
+    # Status row colors (v1.9.3): passes, misses, flags, and exemptions
+    # read at a glance in every table.
+    tree.tag_configure("pass", foreground="#7bc47f")
+    tree.tag_configure("missed", foreground="#e0b45c")
+    tree.tag_configure("flagged", foreground="#e06c60")
+    tree.tag_configure("exempt", foreground="#7aa7e0")
+    tree.tag_configure("kicked", foreground="#8a91a3")
     numeric_columns = numeric_columns or set()
     directions: dict[str, bool] = {}
 
@@ -189,23 +196,23 @@ class FlashSlotsScreen(ttk.Frame):
         self.app = app
         _header(self, app, "Flash feud weekend", "feud")
         form = ttk.Frame(self)
-        form.pack(fill="x", padx=8, pady=8)
+        form.pack(fill="x", padx=14, pady=12)
         ttk.Label(form, text="Weekend ID:").pack(side="left")
         self.weekend_var = tk.StringVar(value=app.current_weekend_id)
-        ttk.Entry(form, textvariable=self.weekend_var, width=32).pack(side="left", padx=4)
-        ttk.Button(form, text="Load weekend", command=self.refresh).pack(side="left", padx=2)
+        ttk.Entry(form, textvariable=self.weekend_var, width=32).pack(side="left", padx=8)
+        ttk.Button(form, text="Load weekend", command=self.refresh).pack(side="left", padx=6)
         ttk.Label(
             self,
             text="Each slot takes its own screenshots, so later flash feuds can be filled in when their scores arrive.",
             wraplength=920,
-        ).pack(fill="x", padx=8, pady=4)
+        ).pack(fill="x", padx=14, pady=8)
         self.slot_rows: list[tuple[ttk.Label, ttk.Button]] = []
         for slot in range(1, 5):
             row = ttk.Frame(self)
-            row.pack(fill="x", padx=8, pady=6)
+            row.pack(fill="x", padx=14, pady=10)
             ttk.Label(row, text=f"Flash Feud {slot}", font=("TkDefaultFont", 11, "bold"), width=16).pack(side="left")
             status = ttk.Label(row, text="Not entered", width=34)
-            status.pack(side="left", padx=6)
+            status.pack(side="left", padx=10)
             button = ttk.Button(row, text="Open slot", command=lambda s=slot: self._open(s))
             button.pack(side="left")
             self.slot_rows.append((status, button))
@@ -244,43 +251,43 @@ class ImportScreen(ttk.Frame):
         self.pending_faction_score: int | None = None
 
         self.back_button = ttk.Button(self, text="< Back", command=self._back)
-        self.back_button.pack(anchor="w", padx=8, pady=8)
+        self.back_button.pack(anchor="w", padx=14, pady=12)
         self.title_label = ttk.Label(self, text="", font=("TkDefaultFont", 14, "bold"))
-        self.title_label.pack(anchor="w", padx=8)
+        self.title_label.pack(anchor="w", padx=14)
 
         form = ttk.Frame(self)
-        form.pack(fill="x", padx=8, pady=8)
+        form.pack(fill="x", padx=14, pady=12)
         ttk.Label(form, text="Event name:").grid(row=0, column=0, sticky="w")
         self.event_name_var = tk.StringVar()
-        ttk.Entry(form, textvariable=self.event_name_var, width=30).grid(row=0, column=1, padx=4)
+        ttk.Entry(form, textvariable=self.event_name_var, width=30).grid(row=0, column=1, padx=8)
         ttk.Label(form, text="Date (YYYY-MM-DD):").grid(row=0, column=2, sticky="w")
         self.event_date_var = tk.StringVar(value=date.today().isoformat())
-        ttk.Entry(form, textvariable=self.event_date_var, width=16).grid(row=0, column=3, padx=4)
+        ttk.Entry(form, textvariable=self.event_date_var, width=16).grid(row=0, column=3, padx=8)
 
         # Step 1 (faction events): faction rank first
         self.rank_frame = ttk.LabelFrame(self, text="Step 1 — Faction rank")
-        ttk.Label(self.rank_frame, text="Faction rank:").pack(side="left", padx=4)
+        ttk.Label(self.rank_frame, text="Faction rank:").pack(side="left", padx=8)
         self.rank_var = tk.StringVar()
-        ttk.Entry(self.rank_frame, textvariable=self.rank_var, width=10).pack(side="left", padx=2)
-        ttk.Label(self.rank_frame, text="Faction score (optional):").pack(side="left", padx=4)
+        ttk.Entry(self.rank_frame, textvariable=self.rank_var, width=10).pack(side="left", padx=6)
+        ttk.Label(self.rank_frame, text="Faction score (optional):").pack(side="left", padx=8)
         self.faction_score_var = tk.StringVar()
-        ttk.Entry(self.rank_frame, textvariable=self.faction_score_var, width=20).pack(side="left", padx=2)
-        ttk.Button(self.rank_frame, text="Add placement screenshot", command=self.add_placement_screenshot).pack(side="left", padx=2)
-        ttk.Button(self.rank_frame, text="Paste placement text", command=self.paste_placement_text).pack(side="left", padx=2)
-        ttk.Button(self.rank_frame, text="Next >", command=lambda: self._show_step(2)).pack(side="right", padx=4)
+        ttk.Entry(self.rank_frame, textvariable=self.faction_score_var, width=20).pack(side="left", padx=6)
+        ttk.Button(self.rank_frame, text="Add placement screenshot", command=self.add_placement_screenshot).pack(side="left", padx=6)
+        ttk.Button(self.rank_frame, text="Paste placement text", command=self.paste_placement_text).pack(side="left", padx=6)
+        ttk.Button(self.rank_frame, text="Next >", command=lambda: self._show_step(2)).pack(side="right", padx=8)
 
         # Step 2 (faction events): milestones for the 1% minimum
         self.milestone_frame = ttk.LabelFrame(self, text="Step 2 — Milestones")
-        ttk.Label(self.milestone_frame, text="Bottom milestone value:").pack(side="left", padx=4)
+        ttk.Label(self.milestone_frame, text="Bottom milestone value:").pack(side="left", padx=8)
         self.milestone_var = tk.StringVar()
         self.milestone_var.trace_add("write", lambda *_: self._update_minimum_label())
-        ttk.Entry(self.milestone_frame, textvariable=self.milestone_var, width=20).pack(side="left", padx=2)
-        ttk.Button(self.milestone_frame, text="Add milestones screenshot", command=self.add_milestone_screenshot).pack(side="left", padx=2)
-        ttk.Button(self.milestone_frame, text="Paste milestone text", command=self.paste_milestone_text).pack(side="left", padx=2)
+        ttk.Entry(self.milestone_frame, textvariable=self.milestone_var, width=20).pack(side="left", padx=6)
+        ttk.Button(self.milestone_frame, text="Add milestones screenshot", command=self.add_milestone_screenshot).pack(side="left", padx=6)
+        ttk.Button(self.milestone_frame, text="Paste milestone text", command=self.paste_milestone_text).pack(side="left", padx=6)
         self.minimum_label = ttk.Label(self.milestone_frame, text="")
-        self.minimum_label.pack(side="left", padx=8)
-        ttk.Button(self.milestone_frame, text="< Faction rank", command=lambda: self._show_step(1)).pack(side="right", padx=2)
-        ttk.Button(self.milestone_frame, text="Next: member rankings >", command=lambda: self._show_step(3)).pack(side="right", padx=2)
+        self.minimum_label.pack(side="left", padx=14)
+        ttk.Button(self.milestone_frame, text="< Faction rank", command=lambda: self._show_step(1)).pack(side="right", padx=6)
+        ttk.Button(self.milestone_frame, text="Next: member rankings >", command=lambda: self._show_step(3)).pack(side="right", padx=6)
 
         # Step 3 (faction events) / main section (feuds): member rankings
         self.member_frame = ttk.Frame(self)
@@ -288,19 +295,19 @@ class ImportScreen(ttk.Frame):
             self.member_frame, text="< Back", command=self._member_back
         )
         buttons = ttk.Frame(self.member_frame)
-        buttons.pack(fill="x", padx=8, pady=6)
-        ttk.Button(buttons, text="Add member screenshots (OCR)", command=self.add_screenshots).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Paste OCR text", command=self.paste_text).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Add row manually", command=self.add_manual_row).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Clear", command=self.clear_pending).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Save", command=self.save_event).pack(side="right", padx=2)
+        buttons.pack(fill="x", padx=14, pady=10)
+        ttk.Button(buttons, text="Add member screenshots (OCR)", command=self.add_screenshots).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Paste OCR text", command=self.paste_text).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Add row manually", command=self.add_manual_row).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Clear", command=self.clear_pending).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Save", command=self.save_event).pack(side="right", padx=6)
 
         self.tree = ttk.Treeview(self.member_frame, columns=("name", "score"), show="headings")
         _make_sortable(self.tree, {"name": "Member", "score": "Score"}, numeric_columns={"score"})
-        self.tree.pack(fill="both", expand=True, padx=8, pady=8)
+        self.tree.pack(fill="both", expand=True, padx=14, pady=12)
         self.tree.bind("<Double-1>", self.edit_pending_row)
         self.status = tk.StringVar(value="Double-click a row to correct OCR mistakes before saving.")
-        ttk.Label(self.member_frame, textvariable=self.status, wraplength=940).pack(fill="x", padx=8, pady=4)
+        ttk.Label(self.member_frame, textvariable=self.status, wraplength=940).pack(fill="x", padx=14, pady=8)
 
     # -- setup ------------------------------------------------------------
     def setup(self, mode: str, slot: int | None = None) -> None:
@@ -356,11 +363,11 @@ class ImportScreen(ttk.Frame):
         self.milestone_frame.pack_forget()
         self.member_frame.pack_forget()
         if step == 1:
-            self.rank_frame.pack(fill="x", padx=8, pady=4)
+            self.rank_frame.pack(fill="x", padx=14, pady=8)
         elif self.mode == "event" and step == 2:
-            self.milestone_frame.pack(fill="x", padx=8, pady=4)
+            self.milestone_frame.pack(fill="x", padx=14, pady=8)
         else:
-            self.member_back_button.pack(anchor="w", padx=8, pady=4)
+            self.member_back_button.pack(anchor="w", padx=14, pady=8)
             self.member_frame.pack(fill="both", expand=True)
 
     def _apply_placement_text(self, text: str) -> None:
@@ -488,8 +495,8 @@ class ImportScreen(ttk.Frame):
                 continue
             images.append(photo)
             row = ttk.Frame(frame)
-            row.pack(fill="x", pady=6)
-            ttk.Label(row, image=photo).pack(side="left", padx=6)
+            row.pack(fill="x", pady=10)
+            ttk.Label(row, image=photo).pack(side="left", padx=10)
             ttk.Label(row, text=Path(path).name).pack(side="left")
         frame.update_idletasks()
         canvas.configure(scrollregion=canvas.bbox("all"))
@@ -501,8 +508,8 @@ class ImportScreen(ttk.Frame):
 
         buttons = ttk.Frame(dialog)
         buttons.pack(pady=10)
-        ttk.Button(buttons, text="Read these screenshots", command=confirm).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=4)
+        ttk.Button(buttons, text="Read these screenshots", command=confirm).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=8)
         self.wait_window(dialog)
         return confirmed["value"]
 
@@ -565,7 +572,7 @@ class ImportScreen(ttk.Frame):
             result["text"] = text_box.get("1.0", "end")
             dialog.destroy()
 
-        ttk.Button(dialog, text="Parse", command=apply).pack(pady=6)
+        ttk.Button(dialog, text="Parse", command=apply).pack(pady=10)
         dialog.grab_set()
         self.wait_window(dialog)
         return result["text"]
@@ -684,17 +691,17 @@ class PreviousStatsScreen(ttk.Frame):
         self.app = app
         _header(self, app, "Previous stats", "main")
         controls = ttk.Frame(self)
-        controls.pack(fill="x", padx=8, pady=4)
+        controls.pack(fill="x", padx=14, pady=8)
         ttk.Label(controls, text="Month:").pack(side="left")
         self.month_var = tk.StringVar()
         self.month_combo = ttk.Combobox(controls, textvariable=self.month_var, state="readonly", width=36)
-        self.month_combo.pack(side="left", padx=4)
+        self.month_combo.pack(side="left", padx=8)
         self.month_combo.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Button(controls, text="New month (archive current)", command=self.new_month).pack(side="left", padx=6)
-        ttk.Button(controls, text="Export month CSV", command=self.export_month).pack(side="left", padx=2)
+        ttk.Button(controls, text="New month (archive current)", command=self.new_month).pack(side="left", padx=10)
+        ttk.Button(controls, text="Export month CSV", command=self.export_month).pack(side="left", padx=6)
 
         self.summary_var = tk.StringVar(value="")
-        ttk.Label(self, textvariable=self.summary_var, wraplength=940).pack(fill="x", padx=8, pady=2)
+        ttk.Label(self, textvariable=self.summary_var, wraplength=940).pack(fill="x", padx=14, pady=6)
         self.tree = ttk.Treeview(
             self, columns=("member", "total", "tracked", "missed", "zeros", "percent", "flag"), show="headings"
         )
@@ -706,13 +713,13 @@ class PreviousStatsScreen(ttk.Frame):
             },
             numeric_columns={"total", "tracked", "missed", "zeros", "percent"},
         )
-        self.tree.pack(fill="both", expand=True, padx=8, pady=4)
+        self.tree.pack(fill="both", expand=True, padx=14, pady=8)
 
-        ttk.Label(self, text="Events in month (click one to view its scores):").pack(anchor="w", padx=8)
+        ttk.Label(self, text="Events in month (click one to view its scores):").pack(anchor="w", padx=14)
         self.events_list = tk.Listbox(self, height=7)
-        self.events_list.pack(fill="x", padx=8, pady=4)
+        self.events_list.pack(fill="x", padx=14, pady=8)
         self.events_list.bind("<<ListboxSelect>>", self._on_event_select)
-        ttk.Button(self, text="Export selected event CSV", command=self.export_event).pack(padx=8, pady=4)
+        ttk.Button(self, text="Export selected event CSV", command=self.export_event).pack(padx=14, pady=8)
         self._events: list[Event] = []
         self._members = []
         self._stats: dict = {}
@@ -802,6 +809,12 @@ class PreviousStatsScreen(ttk.Frame):
             self.summary_var.set("No events saved in this month yet.")
         self._clear_tree()
         for entry in sorted(self._stats.values(), key=lambda s: (-s.missed_percent, s.member.lower())):
+            if entry.flagged(self.app.settings):
+                tag = "flagged"
+            elif entry.units_missed > 0:
+                tag = "missed"
+            else:
+                tag = "pass"
             self.tree.insert(
                 "", "end",
                 values=(
@@ -809,6 +822,7 @@ class PreviousStatsScreen(ttk.Frame):
                     entry.zeros, f"{entry.missed_percent:.1f}%",
                     "FLAGGED" if entry.flagged(self.app.settings) else "",
                 ),
+                tags=(tag,),
             )
 
     def _show_event(self, event: Event) -> None:
@@ -851,6 +865,13 @@ class PreviousStatsScreen(ttk.Frame):
                 "Click a heading to re-sort."
             )
         self._clear_tree()
+        tag_by_status = {
+            MemberStatus.PASS: "pass",
+            MemberStatus.FLAGGED: "flagged",
+            MemberStatus.ZERO: "flagged",
+            MemberStatus.ABSENT: "missed",
+            MemberStatus.EXEMPT: "exempt",
+        }
         for name, score, status in rows:
             self.tree.insert(
                 "", "end",
@@ -859,6 +880,7 @@ class PreviousStatsScreen(ttk.Frame):
                     f"{score:,}" if score is not None else "—",
                     labels.get(status, "") if status is not None else "",
                 ),
+                tags=(tag_by_status[status],) if status in tag_by_status else (),
             )
 
     def new_month(self) -> None:
@@ -900,15 +922,15 @@ class MembersScreen(ttk.Frame):
             self.tree,
             {"name": "Member", "status": "Status", "exempt_until": "Exempt until"},
         )
-        self.tree.pack(fill="both", expand=True, padx=8, pady=8)
+        self.tree.pack(fill="both", expand=True, padx=14, pady=12)
         buttons = ttk.Frame(self)
-        buttons.pack(fill="x", padx=8, pady=4)
-        ttk.Button(buttons, text="Exempt (until toggled off)", command=lambda: self._set_exempt(True, None)).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Exempt until date…", command=self._exempt_until).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Remove exemption", command=lambda: self._set_exempt(False, None)).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Kick / remove", command=self._kick).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Restore kicked", command=self._restore).pack(side="left", padx=2)
-        ttk.Button(buttons, text="Add member", command=self._add_member).pack(side="right", padx=2)
+        buttons.pack(fill="x", padx=14, pady=8)
+        ttk.Button(buttons, text="Exempt (until toggled off)", command=lambda: self._set_exempt(True, None)).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Exempt until date…", command=self._exempt_until).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Remove exemption", command=lambda: self._set_exempt(False, None)).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Kick / remove", command=self._kick).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Restore kicked", command=self._restore).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Add member", command=self._add_member).pack(side="right", padx=6)
 
     def refresh(self) -> None:
         for item in self.tree.get_children():
@@ -917,9 +939,11 @@ class MembersScreen(ttk.Frame):
             status = "active" if member.active else "kicked"
             if member.exempt:
                 status += ", exempt"
+            tag = "kicked" if not member.active else ("exempt" if member.exempt else "pass")
             self.tree.insert(
                 "", "end",
                 values=(member.name, status, member.exempt_until.isoformat() if member.exempt_until else ""),
+                tags=(tag,),
             )
 
     def _selected_member(self) -> str | None:
@@ -985,14 +1009,14 @@ class SettingsScreen(ttk.Frame):
             ("monthly_flag_percent", "Monthly flag at missed % >="),
         )
         form = ttk.Frame(self)
-        form.pack(fill="x", padx=8, pady=4)
+        form.pack(fill="x", padx=14, pady=8)
         for row, (key, label) in enumerate(fields):
-            ttk.Label(form, text=label).grid(row=row, column=0, sticky="w", padx=8, pady=4)
+            ttk.Label(form, text=label).grid(row=row, column=0, sticky="w", padx=14, pady=8)
             var = tk.StringVar(value=str(getattr(app.settings, key)))
             self.setting_vars[key] = var
-            ttk.Entry(form, textvariable=var, width=32).grid(row=row, column=1, padx=4)
+            ttk.Entry(form, textvariable=var, width=32).grid(row=row, column=1, padx=8)
         ttk.Button(form, text="Save settings", command=self.save_settings).grid(
-            row=len(fields), column=0, padx=8, pady=10, sticky="w"
+            row=len(fields), column=0, padx=14, pady=10, sticky="w"
         )
 
     def save_settings(self) -> None:
