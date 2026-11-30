@@ -22,7 +22,7 @@ source.exclude_dirs = tests, docs, sample_data, .github, __pycache__, .buildozer
 source.exclude_patterns = *.db, *.sqlite3
 
 # (str) Application versioning (method 1)
-version = 1.9.2
+version = 1.9.3
 
 # (list) Application requirements
 # Kivy is the touch UI. PyJNIus lets Python call ML Kit on Android.
