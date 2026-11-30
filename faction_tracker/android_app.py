@@ -34,36 +34,46 @@ from .parser import merge_parse_results, parse_milestone_total, parse_screenshot
 from .rules import Settings, event_score_rows, monthly_stats
 
 
-def _button(text: str, callback, height: int = 56) -> Button:
+# Shared palette (v1.9.3 spacing/color pass): slate surfaces, gold accent,
+# and status colors so passes, misses, and flags read at a glance.
+SURFACE = (0.16, 0.20, 0.30, 1)
+ACCENT = (0.85, 0.68, 0.29, 1)
+PASS_GREEN = "7bc47f"
+MISS_RED = "e06c60"
+WARN_AMBER = "e0b45c"
+EXEMPT_BLUE = "7aa7e0"
+
+
+def _button(text: str, callback, height: int = 64) -> Button:
     button = Button(
         text=text,
         size_hint_y=None,
         height=height,
-        font_size=19,
+        font_size=20,
         color=(0.95, 0.96, 0.98, 1),
         background_normal="",
         background_down="",
-        background_color=(0.14, 0.17, 0.25, 1),
+        background_color=SURFACE,
     )
     button.bind(on_release=lambda *_: callback())
     button.bind(
         state=lambda instance, value: setattr(
             instance,
             "background_color",
-            (0.85, 0.68, 0.29, 1) if value == "down" else (0.14, 0.17, 0.25, 1),
+            ACCENT if value == "down" else SURFACE,
         )
     )
     return button
 
 
-def _title(text: str, height: int = 56) -> Label:
+def _title(text: str, height: int = 64) -> Label:
     return Label(
         text=text,
         size_hint_y=None,
         height=height,
         bold=True,
-        font_size=24,
-        color=(0.85, 0.68, 0.29, 1),
+        font_size=26,
+        color=ACCENT,
         halign="center",
         valign="middle",
     )
@@ -75,13 +85,13 @@ def _spacer() -> Widget:
     return Widget(size_hint_y=1)
 
 
-def _label(text: str, height: int = 32, bold: bool = False) -> Label:
+def _label(text: str, height: int = 36, bold: bool = False, color=(0.92, 0.93, 0.96, 1)) -> Label:
     label = Label(
         text=text,
         size_hint_y=None,
         height=height,
         bold=bold,
-        color=(0.92, 0.93, 0.96, 1),
+        color=color,
         halign="left",
         valign="top",
     )
@@ -89,7 +99,7 @@ def _label(text: str, height: int = 32, bold: bool = False) -> Label:
     return label
 
 
-def _input(hint: str, text: str = "", multiline: bool = False, height: int = 48) -> TextInput:
+def _input(hint: str, text: str = "", multiline: bool = False, height: int = 56) -> TextInput:
     return TextInput(
         hint_text=hint,
         text=text,
@@ -119,6 +129,18 @@ def _status_text(status) -> str:
     }.get(status.value, status.value)
 
 
+def _status_color(status) -> str:
+    if status is None:
+        return "e8eaf0"
+    return {
+        "pass": PASS_GREEN,
+        "flagged": MISS_RED,
+        "zero": MISS_RED,
+        "exempt": EXEMPT_BLUE,
+        "absent": WARN_AMBER,
+    }.get(status.value, "e8eaf0")
+
+
 class BaseScreen(Screen):
     @property
     def app(self) -> "FactionTrackerAndroidApp":
@@ -131,11 +153,11 @@ class BaseScreen(Screen):
 class HomeScreen(BaseScreen):
     def __init__(self, **kwargs):
         super().__init__(name="home", **kwargs)
-        layout = BoxLayout(orientation="vertical", padding=20, spacing=14)
+        layout = BoxLayout(orientation="vertical", padding=24, spacing=18)
         layout.add_widget(_title("WWE Champions Faction Tracker"))
-        layout.add_widget(_button("Input new stats", lambda: self.go("input"), 72))
-        layout.add_widget(_button("Previous stats", lambda: self.go("previous"), 72))
-        layout.add_widget(_button("Member list", lambda: self.go("members"), 72))
+        layout.add_widget(_button("Input new stats", lambda: self.go("input"), 80))
+        layout.add_widget(_button("Previous stats", lambda: self.go("previous"), 80))
+        layout.add_widget(_button("Member list", lambda: self.go("members"), 80))
         layout.add_widget(_button("Settings", lambda: self.go("settings"), 64))
         layout.add_widget(_label("Android build: same rules/parser as the EXE.", 40))
         layout.add_widget(_spacer())
@@ -145,7 +167,7 @@ class HomeScreen(BaseScreen):
 class InputChoiceScreen(BaseScreen):
     def __init__(self, **kwargs):
         super().__init__(name="input", **kwargs)
-        layout = BoxLayout(orientation="vertical", padding=16, spacing=10)
+        layout = BoxLayout(orientation="vertical", padding=22, spacing=14)
         layout.add_widget(_button("< Back", lambda: self.go("home")))
         layout.add_widget(_label("Input new stats", 40, bold=True))
         layout.add_widget(_button("Event", lambda: self.open_import("event"), 64))
@@ -162,13 +184,13 @@ class InputChoiceScreen(BaseScreen):
 class FlashSlotsScreen(BaseScreen):
     def __init__(self, **kwargs):
         super().__init__(name="flash_slots", **kwargs)
-        self.layout = BoxLayout(orientation="vertical", padding=16, spacing=10)
+        self.layout = BoxLayout(orientation="vertical", padding=22, spacing=14)
         self.layout.add_widget(_button("< Back", lambda: self.go("input")))
         self.layout.add_widget(_label("Flash feud weekend", 40, bold=True))
         self.weekend_input = _input("Weekend ID", f"Weekend of {date.today().isoformat()}")
         self.layout.add_widget(self.weekend_input)
         self.layout.add_widget(_button("Load weekend", self.refresh))
-        self.slots_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        self.slots_box = BoxLayout(orientation="vertical", spacing=12, size_hint_y=None)
         self.slots_box.bind(minimum_height=self.slots_box.setter("height"))
         self.layout.add_widget(self.slots_box)
         self.layout.add_widget(_spacer())
@@ -207,7 +229,7 @@ class ImportScreen(BaseScreen):
         self.slot: int | None = None
         self.pending_rows: list[MemberScore] = []
 
-        content = BoxLayout(orientation="vertical", padding=14, spacing=8, size_hint_y=None)
+        content = BoxLayout(orientation="vertical", padding=20, spacing=12, size_hint_y=None)
         self.back_button = _button("< Back", self.back)
         content.add_widget(self.back_button)
         self.title_label = _label("Import", 40, bold=True)
@@ -226,7 +248,7 @@ class ImportScreen(BaseScreen):
         content.add_widget(_button("OCR placement screenshot", lambda: self.choose_screenshot("placement")))
         content.add_widget(_button("Paste placement text", lambda: self.paste_text("placement")))
 
-        self.milestone_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        self.milestone_box = BoxLayout(orientation="vertical", spacing=12, size_hint_y=None)
         self.milestone_box.bind(minimum_height=self.milestone_box.setter("height"))
         self.milestone_box.add_widget(_label("Step 2 — Milestones (faction events)", 36, bold=True))
         self.milestone_input = _input("Bottom milestone value")
@@ -240,7 +262,7 @@ class ImportScreen(BaseScreen):
 
         content.add_widget(_button("Continue to member rankings", self.unlock_members, 60))
 
-        self.member_section = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        self.member_section = BoxLayout(orientation="vertical", spacing=12, size_hint_y=None)
         self.member_section.bind(minimum_height=self.member_section.setter("height"))
         self.member_section.add_widget(_label("Member rankings", 36, bold=True))
         self.member_section.add_widget(_button("OCR member screenshot", lambda: self.choose_screenshot("members")))
@@ -249,7 +271,7 @@ class ImportScreen(BaseScreen):
         self.member_section.add_widget(_button("Clear rows", self.clear_rows))
         self.status_label = _label("Rows will appear here.", 64)
         self.member_section.add_widget(self.status_label)
-        self.rows_box = BoxLayout(orientation="vertical", spacing=6, size_hint_y=None)
+        self.rows_box = BoxLayout(orientation="vertical", spacing=10, size_hint_y=None)
         self.rows_box.bind(minimum_height=self.rows_box.setter("height"))
         self.member_section.add_widget(self.rows_box)
         self.member_section.add_widget(_button("Save", self.save_event, 64))
@@ -341,7 +363,7 @@ class ImportScreen(BaseScreen):
     def refresh_rows(self, warnings: list[str]) -> None:
         self.rows_box.clear_widgets()
         for index, row in enumerate(self.pending_rows):
-            line = BoxLayout(orientation="horizontal", spacing=6, size_hint_y=None, height=54)
+            line = BoxLayout(orientation="horizontal", spacing=10, size_hint_y=None, height=66)
             line.add_widget(Label(text=f"{row.name}\n{format_score(row.score)}", halign="left"))
             edit = Button(text="Edit", size_hint_x=None, width=84)
             edit.bind(on_release=lambda *_ , i=index: self.edit_row(i))
@@ -393,7 +415,7 @@ class ImportScreen(BaseScreen):
         self.refresh_rows([])
 
     def row_popup(self, title: str, name: str, score: str, callback) -> None:
-        layout = BoxLayout(orientation="vertical", padding=12, spacing=8)
+        layout = BoxLayout(orientation="vertical", padding=18, spacing=12)
         name_input = _input("Member name", name)
         score_input = _input("Score", score)
         layout.add_widget(name_input)
@@ -409,7 +431,7 @@ class ImportScreen(BaseScreen):
         popup.open()
 
     def paste_text(self, kind: str) -> None:
-        layout = BoxLayout(orientation="vertical", padding=12, spacing=8)
+        layout = BoxLayout(orientation="vertical", padding=18, spacing=12)
         text_input = _input("Paste OCR text", "", multiline=True, height=260)
         layout.add_widget(text_input)
         popup = Popup(title="Paste OCR text", content=layout, size_hint=(0.95, 0.75))
@@ -424,17 +446,17 @@ class ImportScreen(BaseScreen):
 
     def choose_screenshot(self, kind: str) -> None:
         self.app.request_storage_permissions()
-        layout = BoxLayout(orientation="vertical", padding=12, spacing=10)
+        layout = BoxLayout(orientation="vertical", padding=18, spacing=14)
         layout.add_widget(_title("Pick a screenshot", 48))
         popup = Popup(title="", content=layout, size_hint=(0.96, 0.92))
 
-        list_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        list_box = BoxLayout(orientation="vertical", spacing=12, size_hint_y=None)
         list_box.bind(minimum_height=list_box.setter("height"))
         files = self._recent_screenshots()
         if files:
             for file_path in files[:30]:
                 stamp = datetime.fromtimestamp(file_path.stat().st_mtime).strftime("%b %d, %I:%M %p")
-                row = BoxLayout(orientation="horizontal", spacing=10, size_hint_y=None, height=88)
+                row = BoxLayout(orientation="horizontal", spacing=14, size_hint_y=None, height=100)
                 row.add_widget(
                     Image(
                         source=str(file_path),
@@ -481,7 +503,7 @@ class ImportScreen(BaseScreen):
         return sorted(found.values(), key=lambda p: p.stat().st_mtime, reverse=True)
 
     def _preview_screenshot(self, picker: Popup, path: Path, kind: str) -> None:
-        layout = BoxLayout(orientation="vertical", padding=12, spacing=10)
+        layout = BoxLayout(orientation="vertical", padding=18, spacing=14)
         layout.add_widget(_title(path.name, 44))
         layout.add_widget(Image(source=str(path), allow_stretch=True, keep_ratio=True))
         preview = Popup(title="", content=layout, size_hint=(0.96, 0.94))
@@ -517,10 +539,10 @@ class ImportScreen(BaseScreen):
             self.status_label.text = "No screenshot selected."
 
     def _open_thumbnail_browser(self, kind: str, path: Path) -> None:
-        layout = BoxLayout(orientation="vertical", padding=12, spacing=10)
+        layout = BoxLayout(orientation="vertical", padding=18, spacing=14)
         layout.add_widget(_title(path.name or str(path), 44))
         popup = Popup(title="", content=layout, size_hint=(0.96, 0.92))
-        list_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
+        list_box = BoxLayout(orientation="vertical", spacing=12, size_hint_y=None)
         list_box.bind(minimum_height=list_box.setter("height"))
         if path.parent != path:
             list_box.add_widget(
@@ -554,7 +576,7 @@ class ImportScreen(BaseScreen):
             )
         for file_path in images[:80]:
             stamp = datetime.fromtimestamp(file_path.stat().st_mtime).strftime("%b %d, %I:%M %p")
-            row = BoxLayout(orientation="horizontal", spacing=10, size_hint_y=None, height=88)
+            row = BoxLayout(orientation="horizontal", spacing=14, size_hint_y=None, height=100)
             row.add_widget(
                 Image(
                     source=str(file_path),
@@ -705,17 +727,18 @@ class PreviousScreen(BaseScreen):
         super().__init__(name="previous", **kwargs)
         self.month_by_label: dict[str, int] = {}
         self.selected_event: Event | None = None
-        content = BoxLayout(orientation="vertical", padding=14, spacing=8, size_hint_y=None)
+        content = BoxLayout(orientation="vertical", padding=20, spacing=12, size_hint_y=None)
         content.add_widget(_button("< Back", lambda: self.go("home")))
         content.add_widget(_label("Previous stats", 40, bold=True))
         self.month_spinner = Spinner(text="", values=[], size_hint_y=None, height=52)
         self.month_spinner.bind(text=lambda *_: self.refresh_events())
         content.add_widget(self.month_spinner)
         content.add_widget(_button("Month total — all events combined", self.show_month_total))
-        self.events_box = BoxLayout(orientation="vertical", spacing=6, size_hint_y=None)
+        self.events_box = BoxLayout(orientation="vertical", spacing=10, size_hint_y=None)
         self.events_box.bind(minimum_height=self.events_box.setter("height"))
         content.add_widget(self.events_box)
         self.detail_label = _label("", 360)
+        self.detail_label.markup = True
         content.add_widget(self.detail_label)
         content.add_widget(_button("Export month CSV", self.export_month))
         content.add_widget(_button("Export selected event CSV", self.export_event))
@@ -772,7 +795,7 @@ class PreviousScreen(BaseScreen):
         stats = monthly_stats(events, members, self.app.settings)
         lines = ["Month total — all events combined", ""]
         for entry in sorted(stats.values(), key=lambda item: (-item.missed_percent, item.member.lower())):
-            flag = " FLAGGED" if entry.flagged(self.app.settings) else ""
+            flag = f" [color={MISS_RED}]FLAGGED[/color]" if entry.flagged(self.app.settings) else ""
             lines.append(
                 f"{entry.member}: total {format_score(entry.total_score)}, "
                 f"missed {entry.units_missed}/{entry.units_tracked} "
@@ -795,7 +818,10 @@ class PreviousScreen(BaseScreen):
         rows = event_score_rows(event, members, self.app.settings, weekend_feuds)
         lines = [f"{event.name} — {event.event_date.isoformat()}", ""]
         for name, score, status in rows:
-            lines.append(f"{name}: {format_score(score)} — {_status_text(status)}")
+            lines.append(
+                f"{name}: {format_score(score)} — "
+                f"[color={_status_color(status)}]{_status_text(status)}[/color]"
+            )
         self.detail_label.text = "\n".join(lines)
         self.detail_label.height = max(360, 24 * len(lines))
 
@@ -828,7 +854,7 @@ class PreviousScreen(BaseScreen):
 class MembersScreen(BaseScreen):
     def __init__(self, **kwargs):
         super().__init__(name="members", **kwargs)
-        content = BoxLayout(orientation="vertical", padding=14, spacing=8, size_hint_y=None)
+        content = BoxLayout(orientation="vertical", padding=20, spacing=12, size_hint_y=None)
         content.add_widget(_button("< Back", lambda: self.go("home")))
         content.add_widget(_label("Member list", 40, bold=True))
         self.new_member_input = _input("New member name")
@@ -836,7 +862,7 @@ class MembersScreen(BaseScreen):
         content.add_widget(_button("Add member", self.add_member))
         self.exempt_until_input = _input("Exempt until YYYY-MM-DD (optional)")
         content.add_widget(self.exempt_until_input)
-        self.members_box = BoxLayout(orientation="vertical", spacing=6, size_hint_y=None)
+        self.members_box = BoxLayout(orientation="vertical", spacing=10, size_hint_y=None)
         self.members_box.bind(minimum_height=self.members_box.setter("height"))
         content.add_widget(self.members_box)
         self.add_widget(_scroll(content))
@@ -853,9 +879,14 @@ class MembersScreen(BaseScreen):
             if member.exempt:
                 status.append("exempt" + (f" until {member.exempt_until.isoformat()}" if member.exempt_until else ""))
             label_text = member.name + (f" ({', '.join(status)})" if status else "")
-            row = BoxLayout(orientation="vertical", spacing=4, size_hint_y=None, height=104)
-            row.add_widget(_label(label_text, 32))
-            buttons = BoxLayout(orientation="horizontal", spacing=6, size_hint_y=None, height=52)
+            label_color = (0.92, 0.93, 0.96, 1)
+            if not member.active:
+                label_color = (0.55, 0.58, 0.65, 1)
+            elif member.exempt:
+                label_color = (0.48, 0.65, 0.88, 1)
+            row = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None, height=124)
+            row.add_widget(_label(label_text, 36, color=label_color))
+            buttons = BoxLayout(orientation="horizontal", spacing=10, size_hint_y=None, height=60)
             exempt_text = "Unexempt" if member.exempt else "Exempt"
             exempt_button = Button(text=exempt_text)
             exempt_button.bind(on_release=lambda *_ , m=member: self.toggle_exempt(m.name, not m.exempt))
@@ -897,7 +928,7 @@ class MembersScreen(BaseScreen):
 class SettingsScreen(BaseScreen):
     def __init__(self, **kwargs):
         super().__init__(name="settings", **kwargs)
-        content = BoxLayout(orientation="vertical", padding=14, spacing=8, size_hint_y=None)
+        content = BoxLayout(orientation="vertical", padding=20, spacing=12, size_hint_y=None)
         content.add_widget(_button("< Back", lambda: self.go("home")))
         content.add_widget(_label("Settings", 40, bold=True))
         self.fields: dict[str, TextInput] = {}
@@ -973,7 +1004,7 @@ class FactionTrackerAndroidApp(App):
         return manager
 
     def show_message(self, title: str, text: str) -> None:
-        layout = BoxLayout(orientation="vertical", padding=12, spacing=8)
+        layout = BoxLayout(orientation="vertical", padding=18, spacing=12)
         layout.add_widget(Label(text=text, halign="left", valign="top"))
         popup = Popup(title=title, content=layout, size_hint=(0.92, 0.5))
         layout.add_widget(_button("OK", popup.dismiss))
